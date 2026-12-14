@@ -28,7 +28,7 @@
   .addr{color:var(--muted);margin:6px 0 14px;font-size:.92rem}
   iframe{width:100%;border:0;border-radius:12px;background:#222}
   .map{height:220px}
-  .vid{aspect-ratio:16/9;margin-top:14px}
+  .vid{display:block;width:100%;max-height:70vh;margin-top:14px;border-radius:12px;background:#000;object-fit:contain}
   .gal{display:flex;gap:10px;overflow-x:auto;margin-top:14px;scroll-snap-type:x mandatory}
   .gal img{height:150px;border-radius:12px;scroll-snap-align:start;flex:none}
   .row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
@@ -60,14 +60,14 @@
       <a class="btn" id="wa" target="_blank" rel="noopener">WhatsApp</a>
       <a class="btn" id="web" target="_blank" rel="noopener">Visit website</a>
     </div>
-    <iframe class="vid" id="vid" title="Video" allowfullscreen loading="lazy"></iframe>
+    <video class="vid" id="vid" controls playsinline preload="none"></video>
   </div>
 </div>
 
 <script>
 /* ====== EDIT HERE ======
    phone: your real number (with country code, e.g. +94771234567)
-   video: a YouTube EMBED link, e.g. https://www.youtube.com/embed/VIDEO_ID  (leave "" to hide)
+   video: path to an mp4 in the video folder, e.g. "video/ravan.mp4" (leave "" to hide)
    query: what Google Maps should search for (or use exact coordinates like "6.1256,80.6836")
 */
 const PLACES = {
@@ -78,7 +78,8 @@ const PLACES = {
     phone: "+94706522566",
     whatsapp: "94707522567",
     website: "https://site.ravantangalle.com",
-    video: "",
+    video: "video/ravan.mp4",
+    poster: "video/ravan.jpg",
     photos: ["img/ravan1.webp","img/ravan2.webp","img/ravan3.webp"]
   },
   temple: {
@@ -86,7 +87,8 @@ const PLACES = {
     address: "Mulgirigala, Tangalle, Sri Lanka",
     query: "6.1230472,80.7363750",
     phone: "+94725317692",
-    video: "",
+    video: "video/temple.mp4",
+    poster: "video/temple.jpg",
     photos: ["img/temple1.jpg","img/temple2.jpg"]
   }
 };
@@ -111,13 +113,15 @@ function openPlace(key){
   (p.photos||[]).forEach(src => { const i = document.createElement("img"); i.src = src; i.alt = p.name; i.loading = "lazy"; g.appendChild(i); });
   g.style.display = (p.photos||[]).length ? "flex" : "none";
   const v = $("vid");
-  if (p.video){ v.src = p.video; v.style.display = "block"; } else { v.removeAttribute("src"); v.style.display = "none"; }
+  if (p.video){ v.src = p.video; v.poster = p.poster || ""; v.style.display = "block"; } else { v.pause(); v.removeAttribute("src"); v.style.display = "none"; }
   overlay.classList.add("open");
 }
 function closeSheet(){
   overlay.classList.remove("open");
   $("map").removeAttribute("src");
+  $("vid").pause();
   $("vid").removeAttribute("src");
+  $("vid").load();
 }
 document.querySelectorAll("[data-place]").forEach(b => b.addEventListener("click", () => openPlace(b.dataset.place)));
 $("close").addEventListener("click", closeSheet);
