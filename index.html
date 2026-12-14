@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mulgirigala Raja Maha Vihara</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+  :root{--bg:#000;--fg:#fff;--muted:#9a9a9a;--accent:#f5c400;--sheet:#141414;--line:#2a2a2a}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  main{height:100%;display:flex;flex-direction:column;align-items:center;padding:18vh 24px 24px;text-align:center}
+  .temple{background:none;border:0;color:var(--fg);font:inherit;font-size:1.1rem;padding:12px 16px;cursor:pointer;border-radius:10px}
+  .temple:focus-visible,.logo:focus-visible,.btn:focus-visible,.close:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+  .spacer{flex:1;max-height:22vh}
+  .logo{background:none;border:0;cursor:pointer;padding:12px;display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--fg)}
+  .logo img{width:min(300px,78vw);height:auto;mix-blend-mode:screen;display:block}
+  .logo small{font-size:.85rem;letter-spacing:.35em;color:var(--muted)}
+  .hint{margin-top:auto;font-size:.8rem;color:var(--muted)}
+
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:flex-end;justify-content:center;z-index:10}
+  .overlay.open{display:flex}
+  .sheet{width:100%;max-width:520px;max-height:92vh;overflow:auto;background:var(--sheet);border-radius:20px 20px 0 0;padding:20px 20px calc(24px + env(safe-area-inset-bottom,0px));animation:up .22s ease-out}
+  @keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+  @media (prefers-reduced-motion:reduce){.sheet{animation:none}}
+  .head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+  .head h2{margin:0;font-size:1.15rem}
+  .close{background:none;border:1px solid var(--line);color:var(--fg);width:36px;height:36px;border-radius:50%;font-size:1.2rem;cursor:pointer}
+  .addr{color:var(--muted);margin:6px 0 14px;font-size:.92rem}
+  iframe{width:100%;border:0;border-radius:12px;background:#222}
+  .map{height:220px}
+  .vid{aspect-ratio:16/9;margin-top:14px}
+  .gal{display:flex;gap:10px;overflow-x:auto;margin-top:14px;scroll-snap-type:x mandatory}
+  .gal img{height:150px;border-radius:12px;scroll-snap-align:start;flex:none}
+  .row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+  .btn{flex:1 1 140px;text-align:center;text-decoration:none;padding:13px 14px;border-radius:12px;font-weight:600;border:1px solid var(--line);color:var(--fg);background:#1d1d1d}
+  .btn.primary{background:var(--accent);color:#000;border-color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+  <button class="temple" data-place="temple">Mulgirigala Raja Maha Vihara</button>
+  <div class="spacer"></div>
+  <button class="logo" data-place="ribelz" aria-label="Ravan Tangalle">
+    <img src="img/logo.png" alt="Ravan Tangalle">
+  </button>
+  <p class="hint">Tap to see location, phone and video</p>
+</main>
+
+<div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="t">
+  <div class="sheet">
+    <div class="head"><h2 id="t"></h2><button class="close" id="close" aria-label="Close">&times;</button></div>
+    <p class="addr" id="addr"></p>
+    <iframe class="map" id="map" title="Map" loading="lazy"></iframe>
+    <div class="gal" id="gal"></div>
+    <div class="row">
+      <a class="btn primary" id="dir" target="_blank" rel="noopener">Open in Google Maps</a>
+      <a class="btn" id="call">Call</a>
+    </div>
+    <div class="row">
+      <a class="btn" id="wa" target="_blank" rel="noopener">WhatsApp</a>
+      <a class="btn" id="web" target="_blank" rel="noopener">Visit website</a>
+    </div>
+    <iframe class="vid" id="vid" title="Video" allowfullscreen loading="lazy"></iframe>
+  </div>
+</div>
+
+<script>
+/* ====== EDIT HERE ======
+   phone: your real number (with country code, e.g. +94771234567)
+   video: a YouTube EMBED link, e.g. https://www.youtube.com/embed/VIDEO_ID  (leave "" to hide)
+   query: what Google Maps should search for (or use exact coordinates like "6.1256,80.6836")
+*/
+const PLACES = {
+  ribelz: {
+    name: "Ravan Resort Tangalle",
+    address: "No 50, Parakrama Road, Tangalle, Sri Lanka",
+    query: "6.0267957,80.7969495",
+    phone: "+94706522566",
+    whatsapp: "94707522567",
+    website: "https://site.ravantangalle.com",
+    video: "",
+    photos: ["img/ravan1.webp","img/ravan2.webp","img/ravan3.webp"]
+  },
+  temple: {
+    name: "Mulgirigala Raja Maha Vihara",
+    address: "Mulgirigala, Tangalle, Sri Lanka",
+    query: "Mulgirigala Raja Maha Vihara",
+    phone: "+94000000000",
+    video: "",
+    photos: ["img/temple1.jpg","img/temple2.jpg"]
+  }
+};
+
+const $ = id => document.getElementById(id);
+const overlay = $("overlay");
+
+function openPlace(key){
+  const p = PLACES[key], q = encodeURIComponent(p.query);
+  $("t").textContent = p.name;
+  $("addr").textContent = p.address;
+  $("map").src = "https://maps.google.com/maps?q=" + q + "&z=15&output=embed";
+  $("dir").href = "https://www.google.com/maps/search/?api=1&query=" + q;
+  $("call").href = "tel:" + p.phone;
+  $("call").textContent = "Call " + p.phone;
+  $("wa").style.display = p.whatsapp ? "" : "none";
+  if (p.whatsapp) $("wa").href = "https://wa.me/" + p.whatsapp;
+  $("web").style.display = p.website ? "" : "none";
+  if (p.website) $("web").href = p.website;
+  const g = $("gal");
+  g.innerHTML = "";
+  (p.photos||[]).forEach(src => { const i = document.createElement("img"); i.src = src; i.alt = p.name; i.loading = "lazy"; g.appendChild(i); });
+  g.style.display = (p.photos||[]).length ? "flex" : "none";
+  const v = $("vid");
+  if (p.video){ v.src = p.video; v.style.display = "block"; } else { v.removeAttribute("src"); v.style.display = "none"; }
+  overlay.classList.add("open");
+}
+function closeSheet(){
+  overlay.classList.remove("open");
+  $("map").removeAttribute("src");
+  $("vid").removeAttribute("src");
+}
+document.querySelectorAll("[data-place]").forEach(b => b.addEventListener("click", () => openPlace(b.dataset.place)));
+$("close").addEventListener("click", closeSheet);
+overlay.addEventListener("click", e => { if (e.target === overlay) closeSheet(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeSheet(); });
+</script>
+</body>
+</html>
