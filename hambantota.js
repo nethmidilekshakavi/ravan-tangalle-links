@@ -13,33 +13,46 @@
     ["udawalawe", "Udawalawe National Park", "75.0 km", 80, "taxi"],
     ["yala", "Yala Leopard Safari", "99.5 km", 90, "taxi"]
   ];
+  const COLOMBO = [
+    ["fishing-harbour", "Fishing Harbour", "300 m", 4, "walk"],
+    ["parei-wella", "Parei Wella Beach", "600 m", 8, "walk"],
+    ["navy-garden", "Navy Sea View Garden", "850 m", 11, "walk"],
+    ["war-heroes", "War Heroes Monument", "1.3 km", 3, "bike"],
+    ["fanda-beach", "Fanda Beach", "2.1 km", 5, "bike"],
+    ["goyambokka", "Goyambokka Beach", "3.7 km", 7, "bike"],
+    ["silent-beach", "Silent Beach Tangalle", "4.2 km", 8, "bike"],
+    ["unakuruwa", "Unakuruwa Surf Point", "5.0 km", 8, "bike"],
+    ["deep-sea-fishing", "Deep Sea Fishing Tour", "5.1 km", 8, "bike"],
+    ["hummanaya", "Hummanaya Blow Hole", "12.0 km", 20, "bike"],
+    ["blue-beach", "Blue Beach Island & Camping", "14.3 km", 23, "bike"],
+    ["nilwella", "Nilwella Underwater Gallery", "14.4 km", 23, "bike"],
+    ["hiriketiya", "Hiriketiya Surf Point", "15.5 km", 23, "bike"],
+    ["whale-watching", "Whale Watching Mirissa", "51.0 km", 58, "taxi"]
+  ];
   const MODE = { walk: ["🚶", "walk"], bike: ["🛵", "by bike"], taxi: ["🚕", "by taxi"] };
 
-  // wide screen: diagonal road to the bottom right. Phone: two rows.
-  const wideQuery = matchMedia("(min-width: 800px) and (orientation: landscape)");
-  const WIDE = wideQuery.matches;
-  wideQuery.addEventListener("change", () => location.reload());
+  const EXT = ["jpg", "jpeg", "png", "webp"];
+  // vertical map: Colombo up, Hambantota down, Mulgirigala to the right
+  const W = 360, CX = 180, FIRST = 180, STEP = 70;
+  const CY = FIRST + (COLOMBO.length - 1) * STEP + 70;
+  const H = CY + FIRST + (LIST.length - 1) * STEP + 90;
 
   const style = document.createElement("style");
   style.textContent = `
-    main{padding-top:10px;padding-bottom:10px}
-    .scene{width:min(460px,94vw,max(300px,calc((100dvh - 180px) * 340 / 730)))}
-    .thumb{width:74px;height:74px;border-radius:50%;border:3px solid transparent;background:linear-gradient(#000,#000) padding-box,linear-gradient(135deg,#ffe680,#e9b400,#9a6f00) border-box;padding:3px;box-shadow:0 0 0 3px #000,0 0 0 4px rgba(245,196,0,.55);margin:4px 0}
-    .thumb img{border-radius:50%}
-    .hint{margin-top:4px}
+    main{justify-content:flex-start;padding-top:10px}
+    .scene{width:min(440px,96vw)}
     .stop{cursor:pointer;outline:none}
-    .stop text{text-anchor:middle;fill:#fff;font-size:9.5px;font-weight:700}
-    .stop .min{fill:#f5c400;font-weight:600;font-size:8.5px}
-    .stop .km{fill:#000;font-size:8.5px;font-weight:800}
+    .stop text{text-anchor:middle;fill:#fff;font-size:10px;font-weight:700}
+    .stop .min{fill:#f5c400;font-weight:600;font-size:9px}
+    .stop .km{fill:#000;font-size:9px;font-weight:800}
     .stop .ring{fill:#1d1d1d;stroke:#f5c400;stroke-width:2}
-    .stop:focus-visible .ring{stroke:#fff;stroke-width:3}` + (WIDE ? `
-    .scene{width:min(96vw,calc((100dvh - 180px) * 1780 / 880))}
-    .stop text{font-size:14px}
-    .stop .min{font-size:12.5px}
-    .stop .km{font-size:12px}` : "");
+    .stop:focus-visible .ring{stroke:#fff;stroke-width:3}
+    .map .spot{position:absolute;left:${312 / W * 100}%;top:${CY / H * 100}%;width:27%;transform:translate(-50%,-34px);gap:6px;padding:0;z-index:1}
+    .map .spot .name{font-size:.72rem}
+    .thumb{width:68px;height:68px;border-radius:50%;border:3px solid transparent;background:linear-gradient(#000,#000) padding-box,linear-gradient(135deg,#ffe680,#e9b400,#9a6f00) border-box;padding:3px}
+    .thumb img{border-radius:50%}`;
   document.head.appendChild(style);
 
-  const EXT = ["jpg", "jpeg", "png", "webp"];
   const NS = "http://www.w3.org/2000/svg";
   const make = (tag, attrs, parent, text) => {
     const n = document.createElementNS(NS, tag);
@@ -49,58 +62,27 @@
     return n;
   };
 
+  // redraw the whole map (keep only the gold gradient)
   const svg = document.querySelector(".map svg");
-  const H = WIDE ? 880 : 730;
-  svg.setAttribute("viewBox", WIDE ? "-720 0 1780 " + H : "0 0 340 " + H);
-  if (WIDE) document.querySelector(".hub").style.width = (152 / 1780 * 100) + "%";
-  document.querySelector(".hub").style.top = (190 / H * 100) + "%";
-  svg.querySelectorAll("circle.node").forEach(c => c.remove());
+  svg.querySelectorAll(":scope > :not(defs)").forEach(n => n.remove());
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("role", "group");
+  svg.setAttribute("aria-label", "Roads from Ravan Tangalle");
 
-  // short roads under the logo, signs as close to it as the Weeraketiya one
-  [["M126 252", "M126 252 C112 270 100 280 90 296"], ["M214 252", "M214 252 C228 270 240 280 250 296"]]
-    .forEach(([from, to]) => svg.querySelectorAll(`path[d^="${from}"]`).forEach(p => p.setAttribute("d", to)));
-  [["Colombo", 90], ["Hambantota", 250]].forEach(([town, cx]) => {
-    const s = [...svg.querySelectorAll("g")].find(g => g.textContent.includes(town));
-    const r = s.querySelector("rect"), t = s.querySelector("text");
-    r.setAttribute("x", cx - 56); r.setAttribute("y", 296);
-    t.setAttribute("x", cx); t.setAttribute("y", 316);
-  });
+  const hub = document.querySelector(".hub");
+  hub.style.top = (CY / H * 100) + "%";
+  hub.style.width = (140 / W * 100) + "%";
+  document.querySelector(".map").appendChild(document.querySelector(".spot"));
 
-  let pts, d;
-  if (WIDE) {
-    pts = LIST.map((_, i) => [300 + i * 76, 320 + i * 54]);
-    d = "M214 252 C236 278 266 296 300 320";
-    for (let i = 1; i < pts.length; i++) {
-      const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], b = i % 2 ? 9 : -9;
-      d += ` C${x0 + 25 + b} ${y0 + 18 - b} ${x1 - 25 + b} ${y1 - 18 - b} ${x1} ${y1}`;
-    }
-  } else {
-    // two rows running across the page: first leftwards, then back to the right
-  pts = LIST.map((_, i) => i < 5 ? [308 - i * 62, 435] : [60 + (i - 5) * 62, 630]);
-  d = "M250 296 C262 345 340 330 340 390 C340 425 328 435 308 435";
-  for (let i = 1; i < pts.length; i++) {
-    const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
-    if (y0 !== y1) d += ` C-6 ${y0} -6 ${y1} ${x1} ${y1}`;
-    else {
-      const bend = i % 2 ? 9 : -9, step = (x1 - x0) / 3;
-      d += ` C${x0 + step} ${y0 + bend} ${x1 - step} ${y1 + bend} ${x1} ${y1}`;
-    }
-  }
-  }
-  const sign = [...svg.querySelectorAll("g")].find(g => g.textContent.includes("Hambantota"));
-  if (WIDE) {
-    svg.querySelectorAll('path[d^="M214 252"]').forEach(p => p.remove());
-    svg.querySelectorAll('path[d^="M126 252"]').forEach(p => p.setAttribute("d", "M126 252 L70 292"));
-    [["Colombo", 10], ["Hambantota", 330]].forEach(([town, cx]) => {
-      const g = [...svg.querySelectorAll("g")].find(g => g.textContent.includes(town));
-      const r = g.querySelector("rect"), t = g.querySelector("text");
-      r.setAttribute("x", cx - 56); r.setAttribute("y", 222);
-      t.setAttribute("x", cx); t.setAttribute("y", 242);
-    });
-  }
-  ["r-out", "r-in", "r-mid"].forEach(c => svg.insertBefore(make("path", { class: c, d }), sign));
+  const road = d => ["r-out", "r-in", "r-mid"].forEach(c => make("path", { class: c, d }, svg));
+  const sign = (x, y, w, title, sub) => {
+    const h = sub ? 34 : 26;
+    make("rect", { class: "plate", x: x - w / 2, y: y - h / 2, width: w, height: h, rx: 8 }, svg);
+    make("text", { class: "ptxt", x, y: sub ? y - 3 : y + 4 }, svg, title);
+    if (sub) make("text", { class: "psub", x, y: y + 11 }, svg, sub);
+  };
 
-  LIST.forEach(([key, name, dist, min, mode], i) => {
+  function drawPlace([key, name, dist, min, mode], x, y, rx) {
     const [icon, how] = MODE[mode];
     PLACES[key] = {
       name,
@@ -110,22 +92,13 @@
       video: "",
       photos: [1, 2, 3, 4].map(n => `img/places/${key}/${n}.jpg`)
     };
-
-    const [rx, ry] = pts[i];
-    // dir 1: below the road, -1: above
-    const dir = WIDE ? (i % 2 ? -1 : 1) : (i < 5 ? i % 2 === 0 : i % 2 === 1) ? 1 : -1;
-    const x = WIDE ? rx - dir * 32 : rx;
-    const y = ry + dir * (WIDE ? 46 : 40);
-    const R = WIDE ? 26 : 20;
+    const R = 22;
     const g = make("g", { class: "stop", tabindex: 0, role: "button", "aria-label": `${name}, ${dist}, ${min} minutes ${how}` }, svg);
+    const stem = `M${rx} ${y} L${x} ${y}`;
+    make("path", { d: stem, fill: "none", stroke: "#c99a00", "stroke-width": 7 }, g);
+    make("path", { d: stem, fill: "none", stroke: "#000", "stroke-width": 3.5 }, g);
+    make("circle", { class: "node", cx: rx, cy: y, r: 5 }, g);
 
-    // side road
-    const side = `M${rx} ${ry} L${x} ${y}`;
-    make("path", { d: side, fill: "none", stroke: "#c99a00", "stroke-width": 7 }, g);
-    make("path", { d: side, fill: "none", stroke: "#000", "stroke-width": 3.5 }, g);
-    make("circle", { class: "node", cx: rx, cy: ry, r: 5 }, g);
-
-    // round photo
     make("circle", { class: "ring", cx: x, cy: y, r: R }, g);
     make("text", { x, y: y + 5, style: "font-size:15px" }, g, icon);
     const clip = make("clipPath", { id: "c-" + key }, g);
@@ -136,26 +109,51 @@
     img.addEventListener("error", next);
     next();
 
-    // km tag on the side road
-    const kx = WIDE ? (rx + x) / 2 : x;
-    const ky = WIDE ? ry + dir * 15 : ry + dir * 14;
-    const kw = WIDE ? 56 : 42, kh = WIDE ? 17 : 12;
-    make("rect", { class: "plate", x: kx - kw / 2, y: ky - kh / 2, width: kw, height: kh, rx: kh / 2 }, g);
-    make("text", { class: "km", x: kx, y: ky + (WIDE ? 4 : 3) }, g, dist);
+    // km on the side road
+    const mx = x < rx ? (rx + x + R) / 2 : (rx + x - R) / 2;
+    make("rect", { class: "plate", x: mx - 21, y: y - 6.5, width: 42, height: 13, rx: 6.5 }, g);
+    make("text", { class: "km", x: mx, y: y + 3.2 }, g, dist);
 
-    // name and time, on the far side of the photo from the road
-    const words = name.split(" ");
-    const cut = name.length > 11 ? Math.ceil(words.length / 2) : words.length;
-    const lines = [words.slice(0, cut).join(" "), words.slice(cut).join(" ")].filter(Boolean);
-    const lh = WIDE ? 15 : 10;
-    const top = dir > 0 ? y + R + (WIDE ? 16 : 11) : y - R - 6 - lines.length * lh;
-    lines.forEach((t, n) => make("text", { x, y: top + n * lh }, g, t));
-    make("text", { class: "min", x, y: top + lines.length * lh }, g, `${icon} ${min} min`);
+    // name in short lines, then time
+    const lines = [];
+    name.split(" ").forEach(w => {
+      const last = lines[lines.length - 1];
+      if (last && (last + " " + w).length <= 14) lines[lines.length - 1] = last + " " + w;
+      else lines.push(w);
+    });
+    lines.forEach((t, n) => make("text", { x, y: y + R + 12 + n * 11 }, g, t));
+    make("text", { class: "min", x, y: y + R + 12 + lines.length * 11 }, g, `${icon} ${min} min`);
 
     g.addEventListener("click", () => openPlace(key));
     g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPlace(key); } });
-  });
-  svg.setAttribute("role", "group");
+  }
+
+  // dir -1: up (Colombo), 1: down (Hambantota)
+  function drawRoad(list, dir) {
+    const pts = list.map((_, i) => [CX + (i % 2 ? 7 : -7), CY + dir * (FIRST + i * STEP)]);
+    let px = CX, py = CY + dir * 70, d = `M${px} ${py}`;
+    pts.forEach(([x, y]) => {
+      const k = (y - py) / 2;
+      d += ` C${px} ${py + k} ${x} ${y - k} ${x} ${y}`;
+      px = x; py = y;
+    });
+    road(d);
+    // places alternate left and right of the road
+    list.forEach((item, i) => drawPlace(item, CX + (i % 2 ? 76 : -76), pts[i][1], pts[i][0]));
+  }
+
+  road(`M${CX + 70} ${CY} L${312} ${CY}`);
+  drawRoad(COLOMBO, -1);
+  drawRoad(LIST, 1);
+
+  make("circle", { cx: CX, cy: CY, r: 78, fill: "none", stroke: "#f5c400", "stroke-width": 1.2, opacity: .55 }, svg);
+  make("circle", { cx: CX, cy: CY, r: 70, fill: "#000", stroke: "url(#gold)", "stroke-width": 4.5 }, svg);
+  sign(CX, CY - 98, 112, "To Colombo ↑");
+  sign(CX, CY + 98, 132, "To Hambantota ↓");
+  sign(306, CY - 62, 104, "To Weeraketiya ›", "17.4 km · 26 min");
+
+  // start with the logo in the middle of the screen
+  requestAnimationFrame(() => hub.scrollIntoView({ block: "center" }));
 
   // Hide a popup photo that has not been added yet
   document.addEventListener("error", e => {
@@ -200,5 +198,5 @@
   document.addEventListener("click", placePopup);
   document.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") placePopup(e); });
 
-  document.querySelector(".hint").textContent = "Tap the logo, the temple or any place for details";
+  document.querySelector(".hint").textContent = "Scroll up for Colombo, down for Hambantota. Tap a place for details";
 })();
