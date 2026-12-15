@@ -90,7 +90,8 @@
       query: name + ", Sri Lanka",
       whatsapp: mode === "taxi" ? PLACES.ravan.whatsapp : "",
       video: "",
-      photos: [1, 2, 3, 4].map(n => `img/places/${key}/${n}.jpg`)
+      photos: [1, 2, 3, 4].map(n => `img/places/${key}/${n}.jpg`),
+      videos: [`video/${key}.mp4`]
     };
     const R = 22;
     const g = make("g", { class: "stop", tabindex: 0, role: "button", "aria-label": `${name}, ${dist}, ${min} minutes ${how}` }, svg);
@@ -154,6 +155,56 @@
 
   // start with the logo in the middle of the screen
   requestAnimationFrame(() => hub.scrollIntoView({ block: "center" }));
+
+  // one video per place, shown under the photos in the popup
+  const vidStyle = document.createElement("style");
+  vidStyle.textContent = ".xvid{display:block;width:100%;max-height:40vh;margin-top:12px;border-radius:12px;background:#000;object-fit:contain}";
+  document.head.appendChild(vidStyle);
+
+  const baseOpen = openPlace;
+  let openToken = 0;
+  const infoNote = text => {
+    const p = document.createElement("p");
+    p.className = "xvid";
+    p.style.cssText = "margin:12px 0 0;padding:12px;border-radius:12px;background:#222;color:#f5c400;font-size:.8rem;word-break:break-all";
+    p.textContent = text;
+    return p;
+  };
+  openPlace = function (key) {
+    baseOpen(key);
+    document.querySelectorAll(".xvid").forEach(v => v.remove());
+    const token = ++openToken, anchor = document.getElementById("gal");
+    const srcs = PLACES[key].videos || [];
+    if (!srcs.length) return;
+    // load each video directly; only judge a file when the player itself fails
+    let settled = 0, shown = 0;
+    const done = ok => {
+      settled++; shown += ok ? 1 : 0;
+      if (settled === srcs.length && !shown && token === openToken)
+        anchor.after(infoNote("No video found yet. Add " + srcs[0]));
+    };
+    srcs.slice().reverse().forEach(src => {
+      const v = document.createElement("video");
+      v.className = "xvid";
+      v.controls = true;
+      v.playsInline = true;
+      v.preload = "metadata";
+      v.addEventListener("loadedmetadata", () => done(true));
+      v.addEventListener("error", () => {
+        fetch(src).then(r => {
+          const missing = r.status === 404;
+          if (r.body) r.body.cancel();
+          if (missing) { v.remove(); done(false); }
+          else { v.replaceWith(infoNote("Can't play " + src + " (server says " + r.status + "). Convert it to H.264 .mp4 (HandBrake: Fast 720p30).")); done(true); }
+        }).catch(() => { v.replaceWith(infoNote("Can't play " + src + ". Open the page from WebStorm's browser icon, not by double-clicking.")); done(true); });
+      });
+      v.src = src;
+      anchor.after(v);
+    });
+  };
+  new MutationObserver(() => {
+    if (!overlay.classList.contains("open")) document.querySelectorAll(".xvid").forEach(v => { v.pause(); v.remove(); });
+  }).observe(overlay, { attributes: true, attributeFilter: ["class"] });
 
   // Hide a popup photo that has not been added yet
   document.addEventListener("error", e => {
