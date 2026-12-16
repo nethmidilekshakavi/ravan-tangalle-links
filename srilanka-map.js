@@ -114,7 +114,7 @@
 
   const box = document.createElement("div");
   box.id = "slmap";
-  box.innerHTML = '<div id="slmap-map"></div><button class="slclose" aria-label="Close the map">✕ Close</button>';
+  box.innerHTML = '<div id="slmap-map"></div><button class="slclose" aria-label="Show the road map">🛣 Road map</button>';
   document.body.appendChild(box);
 
   let map = null;
@@ -254,14 +254,14 @@
     }
   }
 
-  function open() {
+  function open(auto) {
     box.classList.add("open");
     btn.style.display = "none";
     loadLeaflet().then(() => {
       if (!map) build();
       setTimeout(() => map.invalidateSize(), 50);
     }).catch(() => {
-      alert("The map could not load. Check the internet connection.");
+      if (!auto) alert("The map could not load. Check the internet connection.");
       close();
     });
   }
@@ -269,8 +269,10 @@
     box.classList.remove("open");
     btn.style.display = "";
   }
-  btn.addEventListener("click", open);
+  btn.addEventListener("click", () => open(false));
   box.querySelector(".slclose").addEventListener("click", close);
+  // the Sri Lanka map is the first thing people see
+  open(true);
   document.addEventListener("keydown", e => {
     if (e.key === "Escape" && box.classList.contains("open") && !document.getElementById("overlay").classList.contains("open")) close();
   });
