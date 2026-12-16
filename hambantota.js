@@ -231,7 +231,7 @@
   document.head.appendChild(popStyle);
 
   const placePopup = e => {
-    const from = e.target.closest(".stop, [data-place]");
+    const from = e.target.closest(".stop, [data-place], .slm");
     const sheet = document.querySelector(".sheet");
     if (!from || !overlay.classList.contains("open")) return;
     if (innerWidth < 700) { sheet.style.left = sheet.style.top = ""; return; }
@@ -246,6 +246,7 @@
     sheet.style.top = top + "px";
     sheet.style.transformOrigin = `${r.left + r.width / 2 - left}px ${r.top + r.height / 2 - top}px`;
   };
+  window.__placePopup = placePopup;
   document.addEventListener("click", placePopup);
   document.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") placePopup(e); });
 
